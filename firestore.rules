@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.personality in ['ASSISTANT', 'CODER', 'TEACHER', 'CREATIVE', 'BENGALI_FRIEND', 'CUSTOM'] &&
+        data.language in ['AUTO', 'ENGLISH', 'BENGALI'] &&
+        data.engineMode in ['BALANCED', 'LITE_FAST', 'LOW_DATA'] &&
+        data.themeMode in ['CYBER_DARK', 'AMOLED_DARK', 'LIGHT'] &&
+        data.autoReadTts is bool &&
+        data.webSearchDefault is bool &&
+        data.customInstructions is string &&
+        data.customInstructions.size() <= 2000 &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.preview is string &&
+        data.preview.size() <= 240 &&
+        data.personality is string &&
+        data.personality.size() >= 1 &&
+        data.personality.size() <= 40 &&
+        data.messageCount is int &&
+        data.messageCount >= 0 &&
+        data.messageCount <= 100000 &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string &&
+        data.userId == userId &&
+        data.role in ['user', 'model'] &&
+        data.text is string &&
+        data.text.size() <= 20000 &&
+        data.messageType in ['TEXT', 'IMAGE_GEN', 'ERROR'] &&
+        (!('attachmentName' in data) || (data.attachmentName is string && data.attachmentName.size() <= 160)) &&
+        (!('attachmentMime' in data) || (data.attachmentMime is string && data.attachmentMime.size() <= 100)) &&
+        (!('localImagePath' in data) || (data.localImagePath is string && data.localImagePath.size() <= 400)) &&
+        (!('modelUsed' in data) || (data.modelUsed is string && data.modelUsed.size() <= 80)) &&
+        (!('sources' in data) || (data.sources is list && data.sources.size() <= 10 && (data.sources.size() == 0 || data.sources[0] is string))) &&
+        (!('updatedAt' in data) || (data.updatedAt is timestamp && data.updatedAt <= request.time)) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time;
+    }
+
+    match /users/{userId}/settings/{settingsId} {
+      allow get: if isOwner(userId) && isValidId(settingsId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(settingsId) &&
+        settingsId == 'preferences' &&
+        incoming().keys().hasAll([
+          'userId', 'personality', 'language', 'engineMode', 'themeMode',
+          'autoReadTts', 'webSearchDefault', 'customInstructions', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'personality', 'language', 'engineMode', 'themeMode',
+          'autoReadTts', 'webSearchDefault', 'customInstructions', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(settingsId) &&
+        settingsId == 'preferences' &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'personality', 'language', 'engineMode', 'themeMode',
+          'autoReadTts', 'webSearchDefault', 'customInstructions', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(settingsId);
+    }
+
+    match /users/{userId}/conversations/{conversationId} {
+      allow get: if isOwner(userId) && isValidId(conversationId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(conversationId) &&
+        incoming().keys().hasAll([
+          'userId', 'title', 'preview', 'personality', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'title', 'preview', 'personality', 'messageCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidConversation(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(conversationId) &&
+        isValidConversation(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'preview', 'personality', 'messageCount', 'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(conversationId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'text', 'messageType', 'createdAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'role', 'text', 'messageType', 'attachmentName',
+            'attachmentMime', 'localImagePath', 'sources', 'modelUsed', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidChatMessage(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          isValidId(messageId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'text', 'messageType', 'localImagePath', 'sources', 'modelUsed', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "AHAD AI",
+  "description": "Personal AI assistant with Gemini chat, Bengali and English support, voice I/O, image generation, multimodal file analysis, web search, and cloud-synced history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "User preferences for AHAD AI assistant personality, language, engine mode, theme, and custom instructions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "personality": {
+          "type": "string",
+          "enum": ["ASSISTANT", "CODER", "TEACHER", "CREATIVE", "BENGALI_FRIEND", "CUSTOM"],
+          "description": "Selected AI personality preset."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["AUTO", "ENGLISH", "BENGALI"],
+          "description": "Preferred response and voice language."
+        },
+        "engineMode": {
+          "type": "string",
+          "enum": ["BALANCED", "LITE_FAST", "LOW_DATA"],
+          "description": "Inference profile optimized for quality or low-RAM/slow internet devices."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["CYBER_DARK", "AMOLED_DARK", "LIGHT"],
+          "description": "Visual theme mode."
+        },
+        "autoReadTts": { "type": "boolean", "description": "Automatically read AI replies with text-to-speech." },
+        "webSearchDefault": { "type": "boolean", "description": "Enable Google Search grounding by default." },
+        "customInstructions": { "type": "string", "description": "User-authored system instructions appended to AHAD AI prompts." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "personality", "language", "engineMode", "themeMode", "autoReadTts", "webSearchDefault", "customInstructions", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Metadata for a saved AHAD AI chat conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short display title of the conversation." },
+        "preview": { "type": "string", "description": "Short preview snippet of the latest message." },
+        "personality": { "type": "string", "description": "Personality preset used for the conversation." },
+        "messageCount": { "type": "integer", "description": "Total number of messages in the conversation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "preview", "personality", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Single message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "role": { "type": "string", "enum": ["user", "model"], "description": "Message sender role." },
+        "text": { "type": "string", "description": "Text body of the message." },
+        "messageType": { "type": "string", "enum": ["TEXT", "IMAGE_GEN", "ERROR"], "description": "Message content type." },
+        "attachmentName": { "type": "string", "description": "Optional filename for uploaded image or document." },
+        "attachmentMime": { "type": "string", "description": "Optional MIME type for uploaded image or document." },
+        "localImagePath": { "type": "string", "description": "Optional device-local cached path for generated or attached image." },
+        "sources": { "type": "array", "description": "Optional bounded list of web grounding source URLs or titles." },
+        "modelUsed": { "type": "string", "description": "Optional Gemini model identifier used for generation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Optional server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "role", "text", "messageType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Per-user AHAD AI settings document (fixed ID: preferences)."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User-owned conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user-owned conversation thread."
+    }
+  }
+}
